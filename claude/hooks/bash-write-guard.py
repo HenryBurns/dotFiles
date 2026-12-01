@@ -3359,15 +3359,16 @@ def _load_cases():
     return module
 
 
-def _verdict(command, fixtures):
+def _verdict(command, fixtures, mode=None):
     """What the hook would emit for this command: ask / allow / silent.
 
     The rules go to find_reasons exactly as _decide passes them, or the ssh
     exemption cannot vouch for anything and every ssh case asks -- which is how
     this harness first reported the fix as broken.
     """
-    if find_reasons(command, rules=(fixtures.TEST_RULES, [])):
-        return "ask"
+    reasons = find_reasons(command, rules=(fixtures.TEST_RULES, []))
+    if reasons:
+        return "silent" if auto_mode_defers(mode, reasons, command) else "ask"
     permitted, needs_grant = analyze(command, fixtures.TEST_RULES, [], 0,
                                      fixtures.TEST_ROOTS)
     return "allow" if permitted and needs_grant else "silent"
@@ -3538,6 +3539,14 @@ def _selftest():
                 got = f"raised {type(exc).__name__}: {exc}"
             if got != expected:
                 failed.append((group, expected, got, command))
+    auto_cases = getattr(fixtures, "AUTO_MODE_CASES", [])
+    for expected, command in auto_cases:
+        try:
+            got = _verdict(command, fixtures, mode="auto")
+        except Exception as exc:
+            got = f"raised {type(exc).__name__}: {exc}"
+        if got != expected:
+            failed.append(("auto", expected, got, command))
 
     labels = {"gap": "GAP CLOSED?", "over-ask": "OVER-ASK CLOSED?"}
     for group, expected, got, command in failed:
@@ -3545,10 +3554,11 @@ def _selftest():
         print(f"{label}  expected {expected}, got {got}\n          {command}")
 
     total = (len(fixtures.CASES) + len(fixtures.GAPS)
-             + len(fixtures.OVER_ASKS))
+             + len(fixtures.OVER_ASKS) + len(auto_cases))
     print(f"\n{total} cases ({len(fixtures.CASES)} behaviour, "
           f"{len(fixtures.GAPS)} known gaps, "
-          f"{len(fixtures.OVER_ASKS)} known over-asks), "
+          f"{len(fixtures.OVER_ASKS)} known over-asks, "
+          f"{len(auto_cases)} auto mode), "
           f"{len(failed)} unexpected")
     for problem in wrapper_errors:
         print(f"WRAPPERS  {problem}")
@@ -3580,6 +3590,45 @@ def _selftest():
             local_failed = selftest() != 0
     return 1 if failed or local_error or local_failed or wrapper_errors \
         or not fail_closed or not tables_closed or not openssl_closed else 0
+
+
+# In auto mode a hook "ask" overrides the classifier, so it is the stronger of
+# two judges rather than the only one. These reasons are routine and recoverable
+# (a tracked file, or /tmp), so there the guard defers instead of asking. This
+# is the one place a positive identification goes silent, and only because a
+# second judge stands behind it; deletion, interpreters, tmux and git writes
+# never appear here. Matched exactly, so a reworded reason asks again.
+AUTO_MODE_DEFERRABLE = {
+    "redirects output to a file",
+    "tee writes to a file",
+    "sed edits files in place",
+    "sed script writes a file with its w command",
+    "sed takes an argument from an expansion the guard cannot see, which "
+    "could be a write flag",
+    "contains arithmetic the guard cannot read (a name, an array subscript, "
+    "or a substitution inside $((...)))",
+}
+
+# The guard and the settings it trusts: a write here could switch the guard
+# off, which no classifier is placed to judge.
+GUARD_FILES = re.compile(r"\.claude/(hooks|tools|settings)")
+
+
+def auto_mode_defers(mode, reasons, command):
+    if mode != "auto" or not reasons or GUARD_FILES.search(command):
+        return False
+    if not set(reasons) <= AUTO_MODE_DEFERRABLE:
+        return False
+    if not any(r.startswith("contains arithmetic") for r in reasons):
+        return True
+    # Unreadable arithmetic is benign only while it hides no command: then
+    # find_reasons could not look inside it at all.
+    try:
+        command = strip_heredocs(command)
+    except ValueError:
+        return False
+    stripped = command.replace("$((", "")
+    return "$(" not in stripped and "`" not in stripped
 
 
 def emit(decision, reason):
@@ -3638,7 +3687,9 @@ def _decide():
     prefix, _, deny = collect_rules(cwd)
     reasons = find_reasons(command, rules=(prefix, deny))
     if reasons:
-        emit("ask", "Write-capable command: " + "; ".join(reasons))
+        if not auto_mode_defers(payload.get("permission_mode"), reasons,
+                                command):
+            emit("ask", "Write-capable command: " + "; ".join(reasons))
         return 0
 
     if grant_verdict(command, cwd):

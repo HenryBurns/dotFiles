@@ -41,7 +41,13 @@ Worked examples, before and after:
 
 // Only borrowed buffers have an owner set. They didn't come from the pool and must not be returned to it.
 // Borrowed buffers didn't come from the pool, so they must not go back to it.
+
+// Out of line: itemList's element type is only forward-declared here.    <- on `~X();` in the .h
+// Needed because store::item_info is incomplete in the header.           <- on `X::~X() = default;` in the .cpp
 ```
+
+The last pair is a reviewer's call ("what value does this comment give?"): the reason was right,
+but it sat on the declaration and named the type only indirectly.
 
 ## State the conclusion, never the derivation
 
@@ -71,6 +77,13 @@ none seemed necessary*: one sentence stating a conclusion the reader couldn't ha
   already say.
 - **A comment goes before what it describes.** One trailing a definition, or attached to nothing,
   is misplaced, not just too long.
+- **Put the why where the reader asks it.** A comment explaining a choice belongs at the line that
+  makes the choice, not at a declaration elsewhere. And name the thing (`item_info`), don't
+  point at it (`itemList's element type`), or the reader has to go and look it up.
+- **Don't cite the ticket of the commit that adds the comment.** The commit message already names
+  it, so `git blame` reaches it from the line. A reviewer flagged `// PROJ-1234: ...` on a new
+  test for exactly this. Citing a *different* ticket is fine when it explains something the code
+  can't: a workaround that waits on that ticket's fix, or a known bug it guards against.
 
 ## Match the local density, and measure it
 

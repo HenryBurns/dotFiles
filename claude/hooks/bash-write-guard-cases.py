@@ -1723,3 +1723,39 @@ WHY_PROMPTED_CASES = [
       _WP_HOOK % ("2026-01-01T00:00:00.100Z", "t6", "ask", "guard says no")],
      "ls /tmp", [("ask", "guard says no", None, None)]),
 ]
+
+# Verdicts when the session runs in auto mode (permission_mode "auto"). There a
+# hook "ask" overrides the auto-mode classifier, so routine, recoverable writes
+# -- a redirect, tee, sed -i, an expansion or arithmetic the guard cannot read
+# -- defer to the rules and the classifier instead. Anything else in the same
+# command still asks, and so does a write aimed at the guard's own files.
+AUTO_MODE_CASES = [
+    ("silent", "cat > /tmp/x/notes.txt <<'EOF'\nhello > there\nEOF"),
+    ("silent", "echo hi > out.txt"),
+    ("silent", "grep -n foo f >> out.txt"),
+    ("silent", "echo a | tee out.log"),
+    ("silent", "sed -i s/a/b/ f"),
+    ("silent", "sed -i.bak -e s/a/b/ f.cpp"),
+    ("silent", "sed -n '1,5w out' f"),
+    ("silent", 'sed -n "$X"p f'),
+    ("silent", 'L=10; sed -n "$((L+5))p" f'),
+    # Something not deferrable rides along, so the whole command still asks.
+    ("ask",    "sed -i s/a/b/ f && rm f"),
+    ("ask",    "cat > /tmp/x.sh <<'EOF'\nx\nEOF\nchmod +x /tmp/x.sh"),
+    ("ask",    "echo hi > f; tmux new -d -s x 'make'"),
+    ("ask",    "python3 - <<'PY'\nprint(1)\nPY"),
+    ("ask",    "sort -o out $X f"),
+    ("ask",    "echo `rm x` > f"),
+    # Arithmetic hiding a command substitution is not merely unreadable.
+    ("ask",    "echo $(( $(rm -rf x) ))"),
+    # The guard does not wave through a write to the guard.
+    ("ask",    "echo x > ~/.claude/settings.json"),
+    ("ask",    "sed -i s/a/b/ ~/.claude/hooks/bash-write-guard.py"),
+    ("ask",    "cat > /home/you/.claude/tools/x.py <<'EOF'\nx\nEOF"),
+]
+AUTO_MODE_CASES += [
+    # Substitutions the guard did read do not block the deferral.
+    ("silent", "sed -i s/a/b/ $(git ls-files '*.h')"),
+    ("silent", "cat > /tmp/x/run.sh <<'EOF'\necho $(date)\nEOF"),
+    ("ask",    "sed -i s/a/b/ $(git ls-files | xargs rm)"),
+]

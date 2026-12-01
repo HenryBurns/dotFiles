@@ -65,11 +65,16 @@ machine-written, and a reply goes out under a person's name. Use a comma, a colo
 two sentences. A flag inside quoted text (`grep --count`) is fine; it is the em-dash use that is
 not.
 
-### A reply to an accepted comment is "Done." — nothing more
+### A reply to an accepted comment is a short acknowledgement, nothing more
 
-**If the suggestion was taken as written, the entire reply is `Done.`** No restating the change, no
-quoting the new code, no explaining what was wrong with the old code. The reviewer can read the
-diff; they asked for it.
+**If the suggestion was taken as written, the entire reply is a few words saying so.** No restating
+the change, no quoting the new code, no explaining what was wrong with the old code. The reviewer can
+read the diff; they asked for it.
+
+**Vary the wording across a set of replies** (Henry, 2026-11-24): a column of identical `Done.`
+replies reads as machine-written, and they go out under a person's name. Mix short ones such as
+`Done.`, `Sure, done.`, `Fixed.`, `Good catch, fixed.`, `Changed.`, `Makes sense, done.` Keep each to
+a few words; the variety is in the phrasing, not the length. Below, `Done.` stands for any of them.
 
 Three things that keep creeping in and must not:
 
@@ -84,7 +89,7 @@ The exception is a **partial** accept, which needs exactly one sentence saying w
 why, because the reviewer would otherwise have to find the inconsistency themselves:
 
 ```
-Done -- switched both argument checks to the shared error code. Left the parse failure on its
+Done, switched both argument checks to the shared error code. Left the parse failure on its
 own code, since it reports a different condition.
 ```
 
@@ -138,6 +143,14 @@ the reply to `Done.` — which is the right length anyway.
 This holds even when the change looks large. If the work turns out to be genuinely too big, or the
 suggestion turns out to be wrong once attempted, *that* is what the reply says — and it is worth
 far more than a guess, because it is now backed by having tried.
+
+### Post the replies with the revision
+
+**When a new revision addresses review comments, draft the replies in the same step as posting it**
+(Henry, 2026-11-24). The revision and its replies are one unit: the author publishes them together,
+and the reviewer reads each answer next to the diff it refers to. A revision posted without its
+replies leaves the reviewer to work out which comments it settled. Drafting is still all Claude does;
+sending stays the author's.
 
 ### Applying feedback is not finishing it
 

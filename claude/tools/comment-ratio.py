@@ -16,8 +16,9 @@ of its siblings in the same directory. The verdict is about the delta, not the
 absolute number.
 
 Classification is a real scanner, not a regex: it tracks block comments, raw
-strings and char literals for C/C++ and Go, and uses tokenize for Python, so a
-"//" inside a string or a "#" inside a docstring is not miscounted. A line with
+strings and char literals for C/C++ and Go, long brackets for Lua, and uses
+tokenize for Python, so a "//" inside a string or a "#" inside a docstring is
+not miscounted. A line with
 a trailing comment counts as code; those are reported separately.
 
 The ratio is an aggregate, and a long function dilutes it -- a six-line comment
@@ -42,6 +43,7 @@ CPP_EXTS = {".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx",
             ".h++", ".inl", ".ipp", ".cu", ".cuh"}
 GO_EXTS = {".go"}
 PY_EXTS = {".py", ".pyi"}
+LUA_EXTS = {".lua"}
 
 # A change is only interesting once it has enough comment lines to argue about.
 MIN_COMMENTS_FOR_VERDICT = 3
@@ -57,6 +59,8 @@ def language_of(path):
         return "go"
     if ext in PY_EXTS:
         return "python"
+    if ext in LUA_EXTS:
+        return "lua"
     return None
 
 
@@ -257,9 +261,67 @@ def scan_python_fallback(text, docstrings_are_comments=True):
     return marks
 
 
+LUA_LONG_OPEN = re.compile(r"\[(=*)\[")
+
+
+def scan_lua(text):
+    """Character scanner for Lua.
+
+    Handles -- line comments, --[[ ]] / --[==[ ]==] block comments, quoted
+    strings, and [[ ]] / [==[ ]==] long strings, which can span lines and
+    otherwise hide a "--" or fake one.
+    """
+    marks = []
+    long_end = None         # closing "]=*]" of a long string or comment
+    long_is_comment = False
+    for line in text.split("\n"):
+        has_code = has_comment = False
+        i, n = 0, len(line)
+        while i < n:
+            if long_end is not None:
+                idx = line.find(long_end, i)
+                stop = idx if idx >= 0 else n
+                if long_is_comment:
+                    if line[i:stop].strip() or idx >= 0:
+                        has_comment = True
+                else:
+                    has_code = True
+                if idx < 0:
+                    break
+                i, long_end = idx + len(long_end), None
+                continue
+            c = line[i]
+            if line.startswith("--", i):
+                has_comment = True
+                m = LUA_LONG_OPEN.match(line, i + 2)
+                if m:
+                    long_end, long_is_comment = "]%s]" % m.group(1), True
+                    i = m.end()
+                    continue
+                break                      # rest of the line is comment
+            if c == "[":
+                m = LUA_LONG_OPEN.match(line, i)
+                if m:
+                    has_code = True
+                    long_end, long_is_comment = "]%s]" % m.group(1), False
+                    i = m.end()
+                    continue
+            if c in "\"'":
+                has_code = True
+                i = skip_quoted(line, i, c)
+                continue
+            if not c.isspace():
+                has_code = True
+            i += 1
+        marks.append((has_code, has_comment))
+    return marks
+
+
 def classify(text, lang, docstrings_are_comments=True):
     if lang == "python":
         return scan_python(text, docstrings_are_comments)
+    if lang == "lua":
+        return scan_lua(text)
     return scan_c_like(text, go=(lang == "go"))
 
 
@@ -497,7 +559,7 @@ def report(files, skipped, label, args):
               (width, "TOTAL", sum(f["added"] for f in files), code, comment,
                pct(overall), pct(base)))
     else:
-        print("(no C/C++, Go or Python lines added)")
+        print("(no C/C++, Go, Python or Lua lines added)")
     if trailing:
         print("\n%d added code line%s a trailing comment."
               % (trailing, " also carries" if trailing == 1 else "s also carry"))

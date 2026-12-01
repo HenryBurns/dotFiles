@@ -17,6 +17,11 @@ change is safe to backport judges scope and risk from the message alone, often m
 - **The second line must be blank** — otherwise git folds the body into the subject.
 - Make it expressive: many contexts show only this line (`git log --oneline`, `git rebase -i`,
   review notifications).
+- **Write it for a reader who hasn't seen the code.** Say what the change does in the words they
+  would use, not in names the change introduces or internal shorthand (a function, a code path's
+  nickname, a protocol field): "move replication connections to the gateway process", not "hand
+  port-9000 dispatch to gw". Test: would a reviewer from a neighbouring team understand it from the
+  subject alone?
 
 ## Description
 

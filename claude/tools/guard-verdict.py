@@ -30,9 +30,12 @@ GUARD = os.path.expanduser("~/.claude/hooks/bash-write-guard.py")
 VERDICTS = ("allow", "ask", "silent")
 
 
-def verdict_of(command):
+def verdict_of(command, mode=None):
     """(verdict, reason) for one command, as the hook would emit it."""
-    payload = json.dumps({"tool_input": {"command": command}})
+    payload = {"tool_input": {"command": command}}
+    if mode:
+        payload["permission_mode"] = mode
+    payload = json.dumps(payload)
     try:
         proc = subprocess.run([GUARD], input=payload, capture_output=True,
                               text=True, timeout=30)
@@ -68,6 +71,8 @@ def main():
                         help="require this verdict for every command")
     parser.add_argument("--quiet", action="store_true",
                         help="print only mismatches (implies --expect)")
+    parser.add_argument("--mode",
+                        help="permission_mode to report, e.g. auto or default")
     args = parser.parse_args()
 
     commands = []
@@ -83,7 +88,7 @@ def main():
 
     failures = 0
     for command in commands:
-        verdict, reason = verdict_of(command)
+        verdict, reason = verdict_of(command, args.mode)
         bad = args.expect is not None and verdict != args.expect
         failures += bool(bad) or verdict == "ERROR"
         if args.quiet and not bad and verdict != "ERROR":
