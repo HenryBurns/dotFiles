@@ -104,14 +104,19 @@ true", "won't this break Y?", "who else uses this memory?") and **you chose the 
 asked for, so `Done.` points at nothing. The reviewer has to read the diff and guess which change
 answers them.
 
-Say in a sentence or two whether they were right and what you changed:
+Say in a sentence or two what you changed:
 
 ```
-You're right, it can't come up empty spuriously. Every context now exists before a lease is
-served, so Lease() pops once and asserts instead of looping.
+Every context now exists before a lease is served, so Lease() pops once and asserts instead of
+looping.
 ```
 
 Keep it short. Name the change, not how it was done.
+
+**Don't open by conceding the point.** "You're right", "Good catch", "it wasn't needed" add
+nothing: the change already shows you agreed, and the opener reads as machine-written. Start with
+what changed. Say who was right only when a thread has gone back and forth over a disagreement,
+where conceding settles something.
 
 ### Quote the question when a comment holds several
 
