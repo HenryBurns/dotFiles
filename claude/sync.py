@@ -14,6 +14,8 @@ machine, an employer, or an internal toolchain is dropped on the way out:
   * permissions.additionalDirectories -- every entry is a local absolute path
   * absolute paths in env values       -- rewritten to __HOME__
   * the files in SKIP                  -- never copied at all
+  * <!-- local --> ... <!-- /local -->  -- cut from Markdown, so a general skill
+                                          can keep pointers to workplace ones
 
 The repo is a PUBLIC mirror, so a keyword scan runs over everything about to be
 written and aborts on a hit. That check is the reason this script exists: a rule
@@ -63,6 +65,7 @@ FILES = [
     "skills/commit-messages/SKILL.md",
     "skills/cpp-binary-size/SKILL.md",
     "skills/slack-messages/SKILL.md",
+    "skills/test-design/SKILL.md",
 ]
 
 # Named so the omission is a decision on the record, not an oversight.
@@ -178,6 +181,32 @@ def scrub_settings(settings):
     return out, dropped
 
 
+# Each marker sits on a line of its own. The whole block, markers included, is
+# cut before the keyword scan, so a workplace name outside one still aborts.
+LOCAL_OPEN = re.compile(r"^\s*<!--\s*local\s*-->\s*$")
+LOCAL_CLOSE = re.compile(r"^\s*<!--\s*/local\s*-->\s*$")
+
+
+def strip_local(text, label):
+    """Drop local blocks; raise ValueError on a marker left unbalanced."""
+    kept, inside = [], None
+    for n, line in enumerate(text.splitlines(keepends=True), 1):
+        if LOCAL_OPEN.match(line):
+            if inside:
+                raise ValueError(f"{label}:{n}: local block opened inside the "
+                                 f"one at line {inside}")
+            inside = n
+        elif LOCAL_CLOSE.match(line):
+            if not inside:
+                raise ValueError(f"{label}:{n}: /local with no open block")
+            inside = None
+        elif not inside:
+            kept.append(line)
+    if inside:
+        raise ValueError(f"{label}:{inside}: local block never closed")
+    return "".join(kept)
+
+
 def offending_lines(text, label, deny=None):
     checks = [STRUCTURAL] + ([deny] if deny is not None else [])
     return [f"  {label}:{n}: {line.strip()}"
@@ -208,6 +237,13 @@ def main():
                 outgoing[rel] = handle.read()
         except OSError:
             missing.append(rel)
+            continue
+        if rel.endswith(".md"):
+            try:
+                outgoing[rel] = strip_local(outgoing[rel], rel)
+            except ValueError as exc:
+                print(f"ABORT -- {exc}", file=sys.stderr)
+                return 1
 
     deny, deny_note = load_deny()
     if deny_note:
