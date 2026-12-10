@@ -113,6 +113,25 @@ served, so Lease() pops once and asserts instead of looping.
 
 Keep it short. Name the change, not how it was done.
 
+### Quote the question when a comment holds several
+
+When a comment mixes a request with one or more questions, or asks several things, answer each
+under a quote of the part it answers:
+
+```
+> so this line means the client sends the ack to the server, right?
+
+The other way round: the server sends it, and the test, playing the client, reads it.
+
+> the id here can be anything, right?
+
+Yes, any id. It's now a named variable, and the expected reply is built from it.
+```
+
+The reviewer sees which answer goes with which question without matching them up, and none gets
+skipped. A comment with a single ask needs no quote; a plain list also works when every point is a
+question. Quote the reviewer's own words, trimmed to the question, not a paraphrase.
+
 ### Check who has already replied
 
 Someone else, or an earlier session, may have answered some of the comments in between. "This review

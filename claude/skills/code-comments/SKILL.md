@@ -85,6 +85,32 @@ none seemed necessary*: one sentence stating a conclusion the reader couldn't ha
   test for exactly this. Citing a *different* ticket is fine when it explains something the code
   can't: a workaround that waits on that ticket's fix, or a known bug it guards against.
 
+## A blank line goes before a comment
+
+A comment on its own line opens a new paragraph of code, so it is preceded by a blank line. Jammed
+against the line above, it reads as a trailer to that code, not an introduction to the next.
+Reviewers flag it reliably.
+
+This holds in every language, not just C++. Own-line comment blocks in one large codebase, measured
+2026-12-03:
+
+| Code | Blank line before | First line of a block | Directly after code |
+|---|---|---|---|
+| C++ | 68% | 16% | 15% |
+| Go | 81% | 9% | 10% |
+| Python (tests) | 74% | 8% | 17% |
+
+The exceptions are the cases where a blank line would be odd:
+
+- **First line inside a block**: right after `{`, `def ...:`, `if ...:`, a `case` label or
+  `public:`. Don't open a block with a blank line just to separate the comment.
+- **A trailing comment** on the same line as code.
+- **A docstring**, which belongs to the `def` or `class` above it.
+- **A continuation of a comment block.** Only its first line needs the blank line.
+
+Check the lines just above each added comment, not only the comment itself. The diff hides this,
+because the line above is often unchanged context.
+
 ## Match the local density, and measure it
 
 Write at the density of the code around the change. A change that comments at twice its file's rate
