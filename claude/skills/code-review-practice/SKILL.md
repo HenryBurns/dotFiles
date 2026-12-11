@@ -1,6 +1,6 @@
 ---
 name: code-review-practice
-description: How code review works regardless of which review tool is in front of it - what a review contains, how to reply to reviewer comments, and how to apply feedback to a commit in the middle of a stack. Use when writing or trimming a reply to review feedback, splitting a change into one review per commit, amending a mid-stack commit to address a comment, or judging whether a review is ready to send out. Covers the reply discipline, assembling a review before sending it, and the reset/amend/replay recipe.
+description: How code review works regardless of which review tool is in front of it - what a review contains, how to reply to reviewer comments, and how to apply feedback to a commit in the middle of a stack. Use when writing or trimming a reply to review feedback, splitting a change into one review per commit, amending a mid-stack commit to address a comment, deciding what goes in the review's evidence field versus the commit message, superseding an old test run, citing a test result in a review, or judging whether a review is ready to send out. Covers the reply discipline, assembling a review before sending it, the evidence field and the repo-specific rules for it where a local section exists, and the reset/amend/replay recipe.
 ---
 
 # Code review practice
@@ -50,6 +50,7 @@ a commit message that will be read for years in `git log`.
 One entry per suite, and a newer or wider run **replaces** the older one rather than being appended
 below it. An evidence field that accumulates every run ever made stops being evidence and becomes a
 changelog nobody reads to the bottom of.
+
 
 ## Replying to reviewer comments
 
@@ -220,3 +221,5 @@ line range, not a file-wide replace; check the count inside and outside the rang
 and the arithmetic should account for every occurrence.
 
 Afterwards, re-post only the amended commit and confirm HEAD was not rewritten and the tree is clean.
+
+

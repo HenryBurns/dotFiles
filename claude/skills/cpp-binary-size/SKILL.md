@@ -1,12 +1,12 @@
 ---
 name: cpp-binary-size
-description: Find and fix binary-size bloat in a C++ codebase, which usually also cuts compile time. Use when a binary, object file or package grew, when asked to shrink a binary, when a header looks costly to include, or when reviewing a header that adds namespace-level variables, `using` declarations, explicit template instantiations or inline function bodies. Covers why flags and stripping are the wrong first move, why headers dominate, how to rank headers by what they emit, the recurring constructs that force the compiler to emit code nobody uses and their fixes, and how to prove a fix worked.
+description: Find and fix binary-size bloat in a C++ codebase, which usually also cuts compile time. Use when a binary, object file or package grew, when asked to shrink a binary, when a header looks costly to include, when reviewing a header that adds namespace-level variables, `using` declarations, explicit template instantiations or inline function bodies, or when a bloat lint rule fires. Covers why flags and stripping are the wrong first move, why headers dominate, how to rank headers by what they emit, the recurring constructs that force the compiler to emit code nobody uses and their fixes, how to prove a fix worked, and the repo-specific tooling, analyses and landed fixes where a local section exists.
 ---
 
 # C++ binary size
 
 This skill does not depend on any one codebase. Each repo's own tooling, size budget and history
-belong in a skill about that repo.
+belong in a local section under the general rule it specialises.
 
 ## Where the size comes from
 
@@ -26,6 +26,7 @@ belong in a skill about that repo.
 - **Size and compile time move together.** Anything that makes the compiler emit more bytes also
   makes it do more work. A size fix is usually a build-time fix too, which helps when arguing for
   it.
+
 
 ## Rank headers by what they emit
 
@@ -63,6 +64,7 @@ gives the most detail, but it can fail on some gcc output.
 until the size drops to zero. Usually a single line is responsible, so this goes quickly. Check the
 patterns below first.
 
+
 ## Constructs that emit code nobody asked for
 
 These cover most cases. Some were found empirically: the compiler is seen to emit more, but nobody
@@ -88,6 +90,7 @@ has a confirmed explanation. Measure before and after, and do not state a mechan
   initialization, you have created a static-init-order bug. Prefer `constexpr` when the type allows
   it.
 
+
 ## Prove the fix
 
 - The header's exclusive object size is now zero; say so in the commit's testing note.
@@ -96,6 +99,7 @@ has a confirmed explanation. Measure before and after, and do not state a mechan
 - These are refactors that should not change behaviour, so run the normal tests too.
 - Once a pattern is fixed across the tree, add a lint rule for it (ast-grep, clang-tidy) so it does
   not come back. Regressions are cheap to fix right after they land and expensive to find later.
+
 
 ## When the extra size is wanted
 
@@ -106,3 +110,4 @@ Weigh three things:
 - **The cost of symbolizing.** An in-process symbolizer such as libbacktrace pays its setup cost
   at every startup, which adds up for a short-lived tool that runs many times. A symbolizer outside
   the process pays only when something crashes.
+

@@ -66,6 +66,23 @@ FILES = [
     "skills/cpp-binary-size/SKILL.md",
     "skills/slack-messages/SKILL.md",
     "skills/test-design/SKILL.md",
+    "skills/permission-prompts/SKILL.md",
+    "skills/jira-formatting/SKILL.md",
+    "skills/tmux-long-runs/SKILL.md",
+    "skills/glean-search/SKILL.md",
+    "skills/ci-failure-triage/SKILL.md",
+    "skills/failure-fingerprints/SKILL.md",
+    # cpp-iwyu ships its template-attribution write-up and the reproduction
+    # it describes; the repro files carry no site names.
+    "skills/cpp-iwyu/SKILL.md",
+    "skills/cpp-iwyu/templates.md",
+    "skills/cpp-iwyu/repro/run.sh",
+    "skills/cpp-iwyu/repro/alloc_base.h",
+    "skills/cpp-iwyu/repro/myvec.h",
+    "skills/cpp-iwyu/repro/other.h",
+    "skills/cpp-iwyu/repro/tune.h",
+    "skills/cpp-iwyu/repro/tune_alias.h",
+    "skills/cpp-iwyu/repro/user_vec.cpp",
 ]
 
 # Named so the omission is a decision on the record, not an oversight.

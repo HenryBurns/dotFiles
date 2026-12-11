@@ -1,15 +1,17 @@
 ---
 name: commit-messages
-description: Write a commit message sized to the change rather than to the analysis behind it. Use when writing, amending, rewording or reviewing a commit message, when splitting or reordering a commit series, or when creating a revert or fixup commit. Covers the subject line, what the description must contain, how long it should be and why, what to cut first, and the rules for revert and fixup messages.
+description: Write a commit message sized to the change rather than to the analysis behind it. Use when writing, amending, rewording or reviewing a commit message, when splitting or reordering a commit series, when creating a revert or fixup commit, or when a commit hook or the review tool rejects a message. Covers the subject line, what the description must contain, how long it should be and why, what to cut first, the rules for revert and fixup messages, and the repo-specific trailers and enforcement where a local section exists.
 ---
 
 # Commit messages
 
 Tool-independent. Which trailers are mandatory, which ticket id belongs in the subject, and what
-enforces them are local conventions and belong in a skill about that repo.
+enforces them are local conventions; where this skill carries a local section, it sits under the
+general rule it specialises.
 
 Messages matter beyond tidiness: reviewers use them for context, and whoever decides whether a
 change is safe to backport judges scope and risk from the message alone, often months later.
+
 
 ## Subject
 
@@ -22,6 +24,7 @@ change is safe to backport judges scope and risk from the message alone, often m
   nickname, a protocol field): "move replication connections to the gateway process", not "hand
   port-9000 dispatch to gw". Test: would a reviewer from a neighbouring team understand it from the
   subject alone?
+
 
 ## Description
 
@@ -88,6 +91,7 @@ Whatever the local set, the same rule applies to all of them: a trailer names so
 not narrate it. A `Testing`-style trailer says what was run, not what the run printed — counts, ids
 and artifact paths are evidence, and evidence belongs in the review.
 
+
 ## Reverts and fixups
 
 - They **must** be created with `git revert` or `git commit --fixup`. The generated message has a
@@ -101,3 +105,4 @@ and artifact paths are evidence, and evidence belongs in the review.
 A gate can refuse a body past a ceiling, or a missing trailer. Nothing checks that the description
 answers the three questions, or that a `Testing`-style trailer is *true* — only that it is present.
 Those stay a matter of judgement, which is why a passing gate is not the same as a good message.
+

@@ -207,7 +207,7 @@ from, in the tables file. `_missing_tables_ok()` is the only thing that catches 
 JSON assembled through shell quoting each prompts on its own account — `python3` is in
 `ALWAYS_ASK`, and a `-c` body can never be granted because it is code rather than a path. You
 then spend the next question diagnosing your own scaffolding. Use `guard-verdict.py`; the fuller
-list of shapes that prompt for themselves is in the verification-harness note in memory.
+list of shapes that prompt for themselves is in the `permission-prompts` skill.
 
 **The test fixture is not the real rule set.** `TEST_RULES` is a small stand-in. A case
 prompting there may only mean the fixture lacks the rule — this produced three wrong diagnoses
