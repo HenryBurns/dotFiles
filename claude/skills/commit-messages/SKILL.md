@@ -38,6 +38,13 @@ These are **prompts, not a template**. Answer them in clauses. Three paragraphs 
 three questions is how a trivial change acquires an essay — and drop question 3 entirely unless a
 reader would otherwise object to the approach.
 
+## Do not name people
+
+A description states the reason for a change, not who asked for it. "the reviewer asked for a flag"
+tells a reader in two years nothing they can act on, and a first name is not even unique; say
+instead why the change is needed ("the feature is still being built, so arrays must not expose
+it"). If a person genuinely has to be identified, use their login name, never a first name.
+
 ## Size the description to the change, not to the analysis
 
 This is the rule that fails most often, so it is worth stating as a number rather than a feeling.
