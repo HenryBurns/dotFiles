@@ -85,6 +85,10 @@ Three things that keep creeping in and must not:
 - **Local tooling.** Which script measured it, which check now gates it, what got written down
   afterwards — **all of it is invisible to the reviewer and irrelevant to them.**
 - **Counts and mechanics.** "renamed at 14 sites", "removed 5 lines" — the diff says so.
+- **Internal process and ticket logistics.** Do not explain why a new Jira was filed instead of reused,
+  why one review is separate from another investigation, or how the ticket choice expresses the
+  author's reasoning. Name a follow-up ticket only when the reviewer needs it for code context or
+  later action.
 
 The exception is a **partial** accept, which needs exactly one sentence saying what was not done and
 why, because the reviewer would otherwise have to find the inconsistency themselves:

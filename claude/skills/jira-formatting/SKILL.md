@@ -35,13 +35,13 @@ which is most Jira comments worth writing - that is a correctness problem, not a
 | Construct | Result |
 |---|---|
 | `` `code span` `` | ✅ verbatim, including `_` and `*` |
-| ```` ``` ```` fenced block | ✅ (gains blank lines inside) |
+| ```` ``` ```` fenced block | ⚠️ content survives, but it renders as a Java-highlighted `{code}` panel and breaks a numbered list it sits in; for log lines use the REST route below |
 | `-` bullet list | ✅ |
 | Plain prose, no metacharacters | ✅ |
 | `*italic*` | ❌ stored as literal `\*italic\*` |
 | `**bold**` | ❌ stored as `\*\*bold\*` — asymmetric, so it cannot even be undone by eye |
 | Bare `snake_case` | ❌ `snake\_case` or `snake*case` |
-| Jira wiki markup (`{noformat}`, `h2.`, `{code}`) | ❌ do not use - the tool wants Markdown, and wiki syntax is converted oddly or passed through literally |
+| Jira wiki markup (`{noformat}`, `h2.`, `{code}`) | ❌ through the MCP: the markers pass through but the text between them is converted as prose, so `<T>` becomes `[T]` and `char*` becomes `char_`. Fine, and preferred, through the REST API (see the log-blocks section) |
 | `#` numbered list (Jira syntax) | ❌ stored literally as `#`; use `1.` `2.` instead |
 | `1.` `2.` `3.` numbered list | ⚠️ renumbered to all `1.` — Jira renders it right, but the stored text reads oddly |
 | Bare `~` (as in `~1950` for "about") | ❌ **silently deleted** — `Envelope.cpp ~1950` becomes `Envelope.cpp 1950`, which now reads as an exact line number |
@@ -70,6 +70,9 @@ has to separate what the logs show from what we think they mean.
   show it. Quote them verbatim in a fenced block, with the file they came from
   (`service.log-2026102915.zst`, which node). Never paraphrase or reconstruct a line, and never
   quote one you have trimmed: re-fetch it whole.
+- **The test is simple: if a log line was used to reach a conclusion, that line is in the
+  update.** A conclusion stated without its line reads as opinion, and the next person has to redo
+  the search to check it.
 - **Say where the logs came from**: the path, so a reader can open them. Do check they belong to the
   ticket's system, but keep that check out of the comment. It's how you got there, not something the
   reader needs.
@@ -82,9 +85,30 @@ has to separate what the logs show from what we think they mean.
   see. A reader can only weigh evidence they know the extent of.
 - **Draft, then hand it back.** Comments go out under the user's name; post only when asked.
 
+## Log blocks: post wiki markup through the REST API, not the MCP
+
+The MCP converts Markdown to Jira wiki on the way in and wiki back to Markdown on the way out.
+The body a tool returns is not necessarily the stored text.
+
+| Written via | Stored / rendered |
+|---|---|
+| MCP, ```` ``` ```` fences | `{code}` panels with **Java syntax highlighting** over log text (`const`, `long`, `bool` bolded), and a `1.` list with fences between its items split into one `<ol>` per item, each restarting at 1 |
+| MCP, `{noformat}` typed in the Markdown | treated as prose: inside the block `<T>` became `[T]`, `char*` became `char_`, every log line corrupted |
+| REST `PUT /rest/api/2/issue/<key>/comment/<id>` with a wiki-markup body | byte-identical storage, 13 plain `preformatted` panels, `{{x}}` as monospace, `*x*` as bold, `#` as one numbered list |
+
+So for any comment that carries log lines, skip the MCP and write Jira wiki markup directly:
+`{noformat}` around each block, `{{identifier}}` inline, `*heading*` for emphasis, `-` and `#`
+for lists. Nothing inside `{noformat}` needs escaping. The token is the same one the MCP uses
+(`mcpServers.jira-server.env` in `~/.claude.json`, or `JIRA_PERSONAL_TOKEN`); build the JSON
+body with `json.dumps` from a file rather than quoting it in the shell, and `POST` to
+`/rest/api/2/issue/<key>/comment` for a new comment. Verify with `?expand=renderedBody`: count
+`preformatted panel` against the number of blocks, confirm `code panel` is zero, and compare
+the stored `body` to the file. Only the MCP edit tool was used for the first two versions; the
+REST route fixed it in one write.
+
 ## The safe subset
 
-Write bodies using only:
+Everything below is for bodies that do go through the MCP. Write them using only:
 
 - plain sentences
 - backticks around **every** identifier, path, flag, and code fragment

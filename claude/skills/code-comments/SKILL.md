@@ -49,6 +49,25 @@ Worked examples, before and after:
 The last pair is a reviewer's call ("what value does this comment give?"): the reason was right,
 but it sat on the declaration and named the type only indirectly.
 
+## A docstring states the contract, not the reason the function exists
+
+The why-not-what rule is for comments inside a body, where the code already says what happens. A
+docstring, or the comment on a declaration, is the opposite case: its job is to say **what the
+thing means** so a caller can use it without reading the body. What it returns, when it is true,
+any precondition the caller must meet.
+
+The reason the function was *added* is neither. It belongs in the commit message, and it reads as
+noise once nobody remembers the bug that prompted it:
+
+| On `has_no_peer()` | Verdict |
+|---|---|
+| `puretune aborts without a peer, so a single-controller testbed sets tunables locally.` | the history of the fix; **commit message** |
+| `Whether this controller is alone in its array, with no peer to set tunables on.` | the contract; **keep** |
+
+The mix-up happens when a helper is written in the middle of a bug fix, because the fix is what is
+on your mind. Read the docstring as someone who has never heard of the bug and ask whether it tells
+them when to call the function. (afu on r/260449, 2026-12-18.)
+
 ## State the conclusion, never the derivation
 
 A comment carries **what the reader must not break**, not the argument for why that's true. One

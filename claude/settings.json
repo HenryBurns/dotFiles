@@ -172,5 +172,5 @@
     "baseRef": "head"
   },
   "theme": "dark",
-  "model": "claude-fable-5-1[1m]"
+  "model": "claude-router-4b696d692d4b332e312d6c61625b316d5d[1m]"
 }
