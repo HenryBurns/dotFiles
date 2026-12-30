@@ -1562,6 +1562,66 @@ def git_subcommand_index(rest):
 
 
 
+def git_local_edit_concern(segment, sub_at, sub, sub_args):
+    """Why a commit/apply is outside the affirmative local-edit grant.
+
+    An affirmative allow bypasses both command and path gates, so this parser
+    accepts known flags only. Global options and assignment prefixes could
+    redirect the repository, and an argv0 other than literal `git` could name
+    an arbitrary program. Those are prompts, not new exemptions.
+    """
+    args = without_redirections(segment)
+    if args[:1] != ["git"] or sub_at != 0:
+        return f"git {sub} is not a direct invocation in the current repository"
+
+    bool_long = T.GIT_LOCAL_EDIT_LONG_BOOL[sub]
+    value_long = T.GIT_LOCAL_EDIT_LONG_VALUE[sub]
+    bool_short = T.GIT_LOCAL_EDIT_SHORT_BOOL[sub]
+    value_short = T.GIT_LOCAL_EDIT_SHORT_VALUE[sub]
+    index = 0
+    while index < len(sub_args):
+        token = sub_args[index]
+        if token == "--":
+            break
+        if token == "-" or not token.startswith("-"):
+            index += 1
+            continue
+        if token.startswith("--"):
+            base, separator, _ = token.partition("=")
+            if base in bool_long and not separator:
+                index += 1
+                continue
+            if base in value_long:
+                if separator:
+                    index += 1
+                elif index + 1 < len(sub_args):
+                    index += 2
+                else:
+                    return f"git {sub} {base} has no value"
+                continue
+            return f"git {sub} {token} is outside the safe local-edit grant"
+
+        cluster = token[1:]
+        offset = 0
+        while offset < len(cluster):
+            flag = "-" + cluster[offset]
+            if flag in bool_short:
+                offset += 1
+                continue
+            if flag in value_short:
+                if offset + 1 < len(cluster):
+                    index += 1       # attached value, as in -mtext or -p1
+                elif index + 1 < len(sub_args):
+                    index += 2       # separate value, as in -m text
+                else:
+                    return f"git {sub} {flag} has no value"
+                break
+            return f"git {sub} {flag} is outside the safe local-edit grant"
+        else:
+            index += 1
+    return ""
+
+
 def git_prints_and_exits(rest):
     """True if these global options make git print and exit.
 
@@ -2005,6 +2065,10 @@ def segment_reasons(segment, literals=frozenset(), depth=0, rules=None):
                                f"or moves a branch")
         if sub in T.GIT_WRITE_SUBCOMMANDS:
             reasons.append(f"git {sub} writes")
+        if sub in T.GIT_LOCAL_EDIT_LONG_BOOL:
+            concern = git_local_edit_concern(segment, sub_at, sub, sub_args)
+            if concern:
+                reasons.append(concern)
         check = GIT_SUB_REASON_CHECKS.get(sub)
         if check:
             why = check(sub_args)
@@ -3368,7 +3432,9 @@ def _verdict(command, fixtures, mode=None):
     """
     reasons = find_reasons(command, rules=(fixtures.TEST_RULES, []))
     if reasons:
-        return "silent" if auto_mode_defers(mode, reasons, command) else "ask"
+        return auto_mode_verdict(mode, reasons, command,
+                                 fixtures.TEST_ROOTS[0], fixtures.TEST_ROOTS,
+                                 (fixtures.TEST_RULES, []))
     permitted, needs_grant = analyze(command, fixtures.TEST_RULES, [], 0,
                                      fixtures.TEST_ROOTS)
     return "allow" if permitted and needs_grant else "silent"
@@ -3592,13 +3658,13 @@ def _selftest():
         or not fail_closed or not tables_closed or not openssl_closed else 0
 
 
-# In auto mode a hook "ask" overrides the classifier, so it is the stronger of
-# two judges rather than the only one. These reasons are routine and recoverable
-# (a tracked file, or /tmp), so there the guard defers instead of asking. This
-# is the one place a positive identification goes silent, and only because a
-# second judge stands behind it; deletion, interpreters, tmux and git writes
-# never appear here. Matched exactly, so a reworded reason asks again.
-AUTO_MODE_DEFERRABLE = {
+# Auto-mode risk classes. Safe reads need no entry: they reach the existing
+# grant analysis below. A fully parsed local git edit earns an affirmative
+# allow; an unreadable expansion only defers; everything else remains a prompt.
+AUTO_MODE_SAFE_LOCAL_EDITS = {
+    "git add writes", "git commit writes", "git apply writes",
+}
+AUTO_MODE_DEFERRABLE = AUTO_MODE_SAFE_LOCAL_EDITS | {
     "redirects output to a file",
     "tee writes to a file",
     "sed edits files in place",
@@ -3614,10 +3680,18 @@ AUTO_MODE_DEFERRABLE = {
 GUARD_FILES = re.compile(r"\.claude/(hooks|tools|settings)")
 
 
+def opaque_expansion_reason(reason):
+    """A flag-sensitive reader whose argument might actually be a write flag."""
+    return any(reason == f"{name} takes an argument from an expansion the "
+                         f"guard cannot see, which could be a write flag"
+               for name in T.FLAG_SENSITIVE | {"git"})
+
+
 def auto_mode_defers(mode, reasons, command):
     if mode != "auto" or not reasons or GUARD_FILES.search(command):
         return False
-    if not set(reasons) <= AUTO_MODE_DEFERRABLE:
+    if any(reason not in AUTO_MODE_DEFERRABLE
+           and not opaque_expansion_reason(reason) for reason in reasons):
         return False
     if not any(r.startswith("contains arithmetic") for r in reasons):
         return True
@@ -3629,6 +3703,70 @@ def auto_mode_defers(mode, reasons, command):
         return False
     stripped = command.replace("$((", "")
     return "$(" not in stripped and "`" not in stripped
+
+
+def safe_local_edit_paths(command, cwd, roots, rules):
+    """True if every local git write lands below an allowed workspace root.
+
+    Every other command position must still be allowlisted. Otherwise a cwd-
+    changing builtin such as pushd could precede a commit without producing a
+    write reason of its own and inherit the commit's affirmative grant.
+    """
+    try:
+        if strip_heredocs(command) != command:
+            # A body can conceal expansion, and a patch does not expose its
+            # targets to this parser. Neither earns an affirmative grant.
+            return False
+        tokens, _ = expand(tokenize(newlines_to_separators(command)))
+    except (ValueError, TypeError):
+        return False
+
+    current = os.path.realpath(cwd)
+    found_edit = False
+    for raw_segment in split_segments(tokens):
+        segment = strip_leading_keywords(raw_segment)
+        if not segment:
+            continue
+        if segment[0] == "cd":
+            if len(segment) != 2:
+                return False
+            target = segment[1]
+            if target == "~" or target.startswith("~/"):
+                target = os.path.expanduser(target)
+            if not trackable_cd(target):
+                return False
+            current = os.path.realpath(os.path.expanduser(target))
+            if outside_workspace([current], roots):
+                return False
+            continue
+
+        name, rest = argv0_of(without_redirections(segment))
+        sub_at = git_subcommand_index(rest) if name == "git" else None
+        sub = rest[sub_at] if sub_at is not None else None
+        if sub in T.GIT_LOCAL_EDIT_LONG_BOOL:
+            if outside_workspace([current], roots):
+                return False
+            if git_local_edit_concern(segment, sub_at, sub,
+                                      rest[sub_at + 1:]):
+                return False
+            found_edit = True
+            continue
+
+        permitted, _ = segment_permitted(segment, *rules)
+        if not permitted:
+            return False
+    return found_edit
+
+
+def auto_mode_verdict(mode, reasons, command, cwd, roots, rules):
+    """ask / allow / silent for a command with at least one write reason."""
+    if mode != "auto" or GUARD_FILES.search(command):
+        return "ask"
+    if set(reasons) <= AUTO_MODE_SAFE_LOCAL_EDITS:
+        if safe_local_edit_paths(command, cwd, roots, rules):
+            return "allow"
+        return "ask"
+    return "silent" if auto_mode_defers(mode, reasons, command) else "ask"
 
 
 def emit(decision, reason):
@@ -3687,8 +3825,12 @@ def _decide():
     prefix, _, deny = collect_rules(cwd)
     reasons = find_reasons(command, rules=(prefix, deny))
     if reasons:
-        if not auto_mode_defers(payload.get("permission_mode"), reasons,
-                                command):
+        verdict = auto_mode_verdict(
+            payload.get("permission_mode"), reasons, command, cwd,
+            workspace_roots(cwd), (prefix, deny))
+        if verdict == "allow":
+            emit("allow", "Parsed local repository edit in a workspace")
+        elif verdict == "ask":
             emit("ask", "Write-capable command: " + "; ".join(reasons))
         return 0
 

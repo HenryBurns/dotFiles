@@ -1759,3 +1759,83 @@ AUTO_MODE_CASES += [
     ("silent", "cat > /tmp/x/run.sh <<'EOF'\necho $(date)\nEOF"),
     ("ask",    "sed -i s/a/b/ $(git ls-files | xargs rm)"),
 ]
+
+# A read-only command can still be rule-matched and therefore silent; a
+# substitution is what makes this one need the guard's affirmative safe grant.
+AUTO_MODE_CASES += [
+    ("allow",  'echo "$(git status --short)"'),
+
+    # Modifying but safe: only ordinary, local commit/apply forms. These need
+    # an affirmative grant because no command rule covers them.
+    ("allow",  "git commit -m x"),
+    ("allow",  "git commit -am 'message'"),
+    ("allow",  "git commit --message x --signoff"),
+    ("allow",  "git apply patch.diff"),
+    ("allow",  "git apply --index --3way patch.diff"),
+    ("allow",  "git apply --check -p1 patch.diff"),
+    ("allow",  "git commit -m x && git status --short"),
+    ("allow",  "cd /workspace && git commit -m x"),
+    ("allow",  "git apply --whitespace=fix -p1 patch.diff"),
+
+    # Likely safe, not provably so: an expansion may conceal a write flag or
+    # --amend, so the rules and classifier decide rather than a hook allow.
+    ("silent", 'git commit -m "$MESSAGE"'),
+    ("silent", 'git apply "$PATCH"'),
+    ("silent", 'git branch "$NAME"'),
+    ("silent", 'sort "$OPTION" input'),
+
+    # Dangerous, history-rewriting, uninspected, or redirected to another
+    # repository. None may inherit the ordinary local-edit grant.
+    ("ask",    'git commit --amend -m "$MESSAGE"'),
+    ("ask",    "git commit --amend -m x"),
+    ("ask",    "git commit --no-verify -m x"),
+    ("ask",    "git commit -n -m x"),
+    ("ask",    "git commit --not-a-real-option -m x"),
+    ("ask",    "git commit -m"),
+    ("ask",    "cd /elsewhere && git commit -m x"),
+    ("ask",    "cd relative && git commit -m x"),
+    ("ask",    "pushd /workspace && git commit -m x"),
+    ("ask",    "git -C /elsewhere commit -m x"),
+    ("ask",    "git -c core.hooksPath=/elsewhere commit -m x"),
+    ("ask",    "GIT_DIR=/elsewhere git commit -m x"),
+    ("ask",    "/tmp/git commit -m x"),
+    ("ask",    "git apply --unsafe-paths patch.diff"),
+    ("ask",    "git apply --directory=/elsewhere patch.diff"),
+    ("ask",    "git apply --build-fake-ancestor=/tmp/index patch.diff"),
+    ("ask",    "git apply --not-a-real-option patch.diff"),
+    ("ask",    "git push origin HEAD"),
+    ("ask",    "git commit -m x && rm old-file"),
+    ("ask",    "git commit -m x && unlisted-command"),
+    ("ask",    'git commit -m "$(rm old-file)"'),
+    ("ask",    "git commit -F - <<'EOF'\nmessage\nEOF"),
+    ("ask",    "git apply - <<'PATCH'\ndiff --git a/f b/f\nPATCH"),
+]
+
+# Staging is a local, reversible edit too, but outside auto mode it still asks.
+CASES += [
+    ("ask",    "git add -A"),
+]
+
+AUTO_MODE_CASES += [
+    ("allow",  "git add -A"),
+    ("allow",  "git add file.cpp"),
+    ("allow",  "git add -u src"),
+    ("allow",  "git add --chmod=+x script.sh"),
+    ("allow",  "git add --renormalize ."),
+    ("allow",  "git add --intent-to-add new-file"),
+    ("allow",  "git add -A && git commit -m x"),
+    ("allow",  "cd /workspace && git add -A && git commit -m x"),
+    ("silent", 'git add "$PATHSPEC"'),
+    ("silent", 'git add "$PATHSPEC" && git commit -m "$MESSAGE"'),
+    ("ask",    "git add -p file.cpp"),
+    ("ask",    "git add -i"),
+    ("ask",    "git add -e"),
+    ("ask",    "git add --not-a-real-option file.cpp"),
+    ("ask",    "git add --chmod"),
+    ("ask",    "git -C /elsewhere add -A"),
+    ("ask",    "GIT_DIR=/elsewhere git add -A"),
+    ("ask",    "cd /elsewhere && git add -A"),
+    ("ask",    "git add -A && git commit --amend --no-edit"),
+    ("ask",    "git add -A && rm old-file"),
+    ("ask",    "git add -A && unlisted-command"),
+]

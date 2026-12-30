@@ -12,19 +12,20 @@ guard checks — that lives in the code, where it cannot drift:
 |---|---|
 | What does it check, and why this flag? | `~/.claude/hooks/bash-write-guard-tables.py` — per-tool knowledge, each table beside its rationale |
 | How does it decide? | `~/.claude/hooks/bash-write-guard.py` — parsing, the checks, the harness |
-| What is it pinned against? | `~/.claude/hooks/bash-write-guard-cases.py` — `TEST_RULES`, `CASES`, `GAPS`, `WHY_PROMPT_CASES`; data only, for both tools |
+| What is it pinned against? | `~/.claude/hooks/bash-write-guard-cases.py` — `TEST_RULES`, `CASES`, `AUTO_MODE_CASES`, `GAPS`, `WHY_PROMPT_CASES`; data only, for both tools |
 | What are the two jobs? | its module docstring |
 | Why did *this* command prompt? | `~/.claude/tools/why-prompt.py '<the exact command>'`, pinned by `--test` |
-| What would the guard decide for these commands? | `~/.claude/tools/guard-verdict.py 'cmd' 'cmd'`, or `- < cases.txt` for a batch; `--expect ask` gates |
+| What would the guard decide for these commands? | `~/.claude/tools/guard-verdict.py 'cmd' 'cmd'`, or `- < cases.txt` for a batch; `--mode auto` selects auto mode, `--expect ask` gates |
 | How does a prompt get decided at all? | `claude/README.md` in the dotfiles repo (not installed into `~/.claude`) |
 | Site-specific grants | `~/.claude/hooks/local_grants.py`, untracked — never put a local path or an internal name in the guard itself |
 | What pins the local grants? | `~/.claude/hooks/local-grants-cases.py`, also untracked; `local_grants.py --test` runs it, and so does the guard's `--test` |
 
 ## Threat model
 
-**Reads should flow without interruption; writes should prompt.** That asymmetry is the entire
-point — it is not a bug that a read-only command needs no approval, and it is not a win to
-prompt more often in general.
+**Reads should flow without interruption; dangerous or uninspectable commands should prompt.**
+Outside auto mode, identified writes still prompt. Auto mode adds bounded exceptions for likely-
+safe commands and verified local edits, but an affirmative grant there must never become a way
+to wave through a destructive operation.
 
 So the two error directions are not equals:
 
@@ -52,24 +53,44 @@ Three outcomes. Only `allow` can leak, because only `allow` bypasses the prompt:
 
 | verdict | meaning |
 |---|---|
-| `ask` | "I understand this construct, and it is write-capable." |
-| `allow` | "I understand *every* command position here, and all are read-only and already allowlisted." |
-| `silent` | "I do not understand this construct." The rules decide alone. |
+| `ask` | "I understand this construct, and it is write-capable, unsafe, or outside every auto-mode exception." |
+| `allow` | "Every command position is verified: either a read-only allowlisted operation, or a bounded local git edit in auto mode." |
+| `silent` | "The normal rules and classifier decide." Used for genuine incomprehension outside auto mode, or an explicit auto-mode deferral. |
 
-`silent` is for genuine incomprehension of a construct that no rule covers either, so deferring
-changes nothing — `case/esac`, `while`. But incomprehension of a construct that can *hide*
-arbitrary commands is an `ask`, not a `silent`: a backtick, `>(cmd)`, or nesting past the depth
-cap all report "cannot inspect this for writes". The difference is whether staying quiet would
-let something unread through, which for an allowlisted command it would.
-
-**Never downgrade a positive identification to `silent`.** If the guard worked out that a
-construct is write-capable, it must say `ask`. Throwing away something it actually knows is
-the one move it must not make.
+Genuine incomprehension of a construct that can *hide* arbitrary commands is always an `ask`,
+not a `silent`: a backtick, `>(cmd)`, or nesting past the depth cap all report "cannot inspect this
+for writes". Outside the enumerated auto-mode deferrals, **never downgrade a positive
+identification to `silent`**. One non-deferrable reason anywhere in a compound makes the whole
+command ask; a safe-looking segment cannot cancel it.
 
 A hook `allow` also overrides the workspace-path gate, not just the command-rule gate. That is
 intended — it is what lets a verified read-only compound touch a readable path outside the
 workspace — but it means an `allow` is the only decision with real blast radius. Weigh it
 accordingly.
+
+## Auto-mode risk classes
+
+Auto mode does not make one uniform promise about writes:
+
+- **Safe reads** keep the existing read-only grant flow.
+- **Likely safe but opaque** commands defer. An expansion that might become a write flag, or
+  unreadable arithmetic with no hidden command, must not become an affirmative grant.
+- **Modifying but safe** local `git add`, `git commit` and `git apply` forms earn an affirmative
+  grant only after their own parser accepts every flag and every write is proved to target a
+  configured workspace. A literal in-workspace `cd` is allowed. `git add -A && git commit -m x`
+  composes because both segments pass independently. Interactive add, amend, no-verify, unknown
+  flags, repository redirection, alternate binaries, heredocs and unrelated unallowlisted segments
+  do not inherit the grant.
+- **Dangerous or out-of-scope** operations still ask. Deletion, reset, restore, checkout, rebase,
+  push, interpreters and tmux are not local-edit exemptions.
+
+Ordinary redirects, `tee` and `sed -i` remain deferrals, not affirmative grants: their file targets
+would otherwise bypass the workspace-path gate. Granting those needs target-level proof, not a
+blanket write exception.
+
+The local git category means *ordinary local editing*, not non-destructive execution. Patch file
+contents are not inspected, and a normal commit may run repository hooks. Do not describe either
+grant as an arbitrary-code sandbox.
 
 ## Design rules for a new check
 
@@ -161,6 +182,11 @@ Before granting one:
   should not itself run one. Trust the vetted list, and re-vet when it changes.
 
 ## Definition of done
+
+Make the change in a staging directory containing the guard, tables, cases and their fixtures.
+Run the staged suite before touching the live files, then install tables, guard and cases in that
+order and run the live suite and real-interface checks. Live files are re-read by every active
+session after each edit, so a tested staged install is preferable to iterating against them.
 
 1. `~/.claude/hooks/bash-write-guard.py --test` — all cases, 0 unexpected. Run it **before**
    editing too, not only after. Two sessions editing these files at once dropped a check whose

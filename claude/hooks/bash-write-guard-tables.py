@@ -130,11 +130,60 @@ GIT_BRANCH_DESTRUCTIVE = {"-d", "-D", "--delete", "-m", "-M", "--move",
 # GIT_FETCH_WRITE_FLAGS for the forms that still ask.
 GIT_WRITE_SUBCOMMANDS = {
     "checkout", "switch", "restore", "reset", "clean", "apply", "am",
-    "rm", "mv", "commit", "merge", "rebase", "cherry-pick", "revert",
+    "rm", "mv", "commit", "add", "merge", "rebase", "cherry-pick", "revert",
     "pull", "push", "clone", "init", "gc", "prune", "repack",
     "update-ref", "update-index", "write-tree", "commit-tree", "mktree",
     "filter-branch", "replace", "checkout-index", "sparse-checkout",
 }
+# Local edit forms safe enough for an affirmative auto-mode grant. Anything
+# outside these lists keeps prompting: notably commit --amend/--no-verify and
+# apply --unsafe-paths/--directory/--build-fake-ancestor. Long and short flags
+# are separate because a short cluster such as -am needs per-letter parsing.
+GIT_LOCAL_EDIT_LONG_BOOL = {
+    # Interactive add forms stay out: -i, -p and -e are not routine edits the
+    # Bash tool should start without an explicit prompt.
+    "add": {
+        "--all", "--no-all", "--update", "--force", "--intent-to-add",
+        "--refresh", "--ignore-errors", "--ignore-missing", "--renormalize",
+        "--verbose", "--dry-run", "--sparse", "--pathspec-file-nul",
+        "--ignore-removal", "--no-ignore-removal",
+    },
+    "commit": {
+        "--all", "--include", "--only", "--signoff", "--edit", "--no-edit",
+        "--quiet", "--verbose", "--allow-empty", "--allow-empty-message",
+        "--status", "--no-status", "--no-post-rewrite", "--reset-author",
+        "--dry-run", "--short", "--branch", "--porcelain", "--long",
+        "--null", "--pathspec-file-nul", "--no-gpg-sign",
+    },
+    "apply": {
+        "--stat", "--numstat", "--summary", "--check", "--index",
+        "--cached", "--intent-to-add", "--3way", "--reverse", "--reject",
+        "--unidiff-zero", "--apply", "--no-add", "--allow-binary-replacement",
+        "--binary", "--ignore-space-change", "--ignore-whitespace",
+        "--inaccurate-eof", "--recount", "--verbose", "--quiet",
+    },
+}
+GIT_LOCAL_EDIT_LONG_VALUE = {
+    "add": {"--chmod", "--pathspec-from-file"},
+    "commit": {
+        "--message", "--file", "--reuse-message", "--reedit-message",
+        "--author", "--date", "--template", "--cleanup", "--fixup",
+        "--squash", "--pathspec-from-file",
+    },
+    "apply": {"--include", "--exclude", "--whitespace"},
+}
+GIT_LOCAL_EDIT_SHORT_BOOL = {
+    "add": {"-A", "-u", "-f", "-N", "-n", "-v"},
+    "commit": {"-a", "-i", "-o", "-s", "-e", "-v", "-q", "-z"},
+    "apply": {"-R", "-3", "-v", "-q", "-z"},
+}
+GIT_LOCAL_EDIT_SHORT_VALUE = {
+    "add": set(),
+    "commit": {"-m", "-F", "-C", "-c"},
+    "apply": {"-p", "-C"},
+}
+
+
 # `git config` reads in its query forms and writes in the rest. Three ways it
 # writes: an explicit write flag, one of the newer write subcommands, or the
 # bare `git config KEY VALUE` two-argument form, which sets with NO flag at all.
@@ -175,7 +224,8 @@ GIT_DIFF_MACHINERY = {
 # the same --output, so an expansion in its arguments carries the same risk.
 # Kept out of the set above so that name stays true to what it names.
 GIT_FLAG_SENSITIVE = ({"branch", "config", "fetch", "remote", "ls-remote",
-                       "shortlog", "archive", "bundle"}
+                       "shortlog", "archive", "bundle", "commit", "apply",
+                       "add"}
                       | GIT_DIFF_MACHINERY)
 
 # `git remote` reads in its bare, `show` and `get-url` forms and writes in all
